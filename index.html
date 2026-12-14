@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>地震波ラボ — P波とS波の伝わり方</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17243b;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --paper: #fff;
+      --blue: #2878e5;
+      --orange: #ed8a38;
+      --mint: #e8f7f1;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: #f5f7fb;
+      color: var(--ink);
+      font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+      line-height: 1.65;
+    }
+
+    button, input { font: inherit; }
+    .page { width: min(1120px, calc(100% - 36px)); margin: 0 auto; padding: 28px 0 52px; }
+    .topline { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: .82rem; font-weight: 700; letter-spacing: .08em; }
+    .mark { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 11px; background: #e8f0ff; color: var(--blue); font-size: 1.15rem; }
+    h1 { margin: 17px 0 7px; font-size: clamp(1.7rem, 4vw, 2.45rem); line-height: 1.3; letter-spacing: -.04em; }
+    .intro { max-width: 700px; margin: 0; color: var(--muted); }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 292px; gap: 20px; margin-top: 26px; align-items: start; }
+    .card { border: 1px solid var(--line); border-radius: 18px; background: var(--paper); box-shadow: 0 8px 26px rgb(23 36 59 / 4%); }
+    .chart-card { padding: 22px 22px 16px; }
+    .chart-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    h2 { margin: 0; font-size: 1.1rem; }
+    .subheading { margin: 3px 0 0; color: var(--muted); font-size: .82rem; }
+    .legend { display: flex; gap: 15px; flex-wrap: wrap; margin-top: 16px; font-size: .85rem; font-weight: 700; }
+    .legend span { display: inline-flex; align-items: center; gap: 7px; }
+    .key { width: 19px; height: 4px; border-radius: 9px; background: var(--blue); }
+    .key.s { background: var(--orange); }
+    .chart-wrap { margin: 4px -5px 0; }
+    #chart { display: block; width: 100%; height: auto; overflow: visible; touch-action: manipulation; }
+    #chart .grid { stroke: #e9edf4; stroke-width: 1; }
+    #chart .axis { stroke: #8390a3; stroke-width: 1.4; }
+    #chart .tick, #chart .axis-label { fill: #64748b; font-size: 12px; }
+    #chart .axis-label { font-size: 13px; font-weight: 700; }
+    #chart .wave { fill: none; stroke-width: 4; stroke-linecap: round; }
+    #chart .p-wave { stroke: var(--blue); }
+    #chart .s-wave { stroke: var(--orange); }
+    #chart .selection-line { stroke: #9aa8ba; stroke-width: 1.5; stroke-dasharray: 5 5; }
+    #chart .arrival-line { stroke-width: 1.5; stroke-dasharray: 3 4; opacity: .7; }
+    #chart .p-arrival { stroke: var(--blue); }
+    #chart .s-arrival { stroke: var(--orange); }
+    #chart .dot { stroke: #fff; stroke-width: 3; }
+    #chart .interactive-area { fill: transparent; cursor: crosshair; }
+    .chart-hint { margin: -1px 0 0; color: #78869a; text-align: center; font-size: .76rem; }
+    .side { display: grid; gap: 15px; }
+    .control-card, .result-card, .learn-card { padding: 19px; }
+    .card-label { margin: 0 0 12px; color: var(--muted); font-size: .78rem; font-weight: 700; letter-spacing: .04em; }
+    .distance { display: flex; align-items: baseline; gap: 5px; margin-bottom: 12px; }
+    .distance output { font-size: 2rem; font-weight: 800; letter-spacing: -.04em; }
+    .distance span { color: var(--muted); font-size: .9rem; }
+    input[type="range"] { width: 100%; accent-color: var(--blue); cursor: pointer; }
+    .range-labels { display: flex; justify-content: space-between; color: var(--muted); font-size: .72rem; }
+    .arrival { display: flex; justify-content: space-between; gap: 8px; padding: 9px 0; border-bottom: 1px solid #edf0f5; font-size: .9rem; }
+    .arrival:last-of-type { border: 0; }
+    .arrival-name { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; }
+    .arrival-name::before { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); content: ""; }
+    .arrival.s .arrival-name::before { background: var(--orange); }
+    .arrival strong { font-variant-numeric: tabular-nums; }
+    .gap-result { margin-top: 12px; padding: 10px 12px; border-radius: 11px; background: #f2f6fc; color: #33445d; font-size: .82rem; }
+    .gap-result strong { color: var(--ink); }
+    .learn-card { border-color: #ccebdd; background: var(--mint); }
+    .learn-card .card-label { color: #397c63; }
+    .learn-card p { margin: 0; font-size: .88rem; }
+    .learn-card strong { color: #236d53; }
+    .formula { display: block; margin-top: 9px; color: #397c63; font-size: .8rem; font-weight: 700; }
+    .footer-note { margin: 15px 2px 0; color: var(--muted); font-size: .75rem; }
+
+    @media (max-width: 760px) {
+      .page { width: min(100% - 24px, 620px); padding-top: 20px; }
+      .layout { grid-template-columns: 1fr; gap: 14px; margin-top: 20px; }
+      .chart-card { padding: 17px 12px 13px; }
+      .chart-heading { padding: 0 5px; }
+      .side { grid-template-columns: 1fr 1fr; }
+      .control-card { grid-column: 1 / -1; }
+      .control-card, .result-card, .learn-card { padding: 16px; }
+    }
+    @media (max-width: 420px) {
+      .side { grid-template-columns: 1fr; }
+      .control-card { grid-column: auto; }
+      .chart-heading { display: block; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="topline"><span class="mark" aria-hidden="true">〰</span> EARTHQUAKE FIELD NOTES</div>
+    <h1>地震波ラボ</h1>
+    <p class="intro">P波とS波は、どちらが先に届く？グラフを動かして、震源からの距離と到着時刻の関係を探ってみよう。</p>
+
+    <div class="layout">
+      <section class="card chart-card" aria-labelledby="graph-title">
+        <div class="chart-heading">
+          <div>
+            <h2 id="graph-title">地震波の到着時刻</h2>
+            <p class="subheading">震源からの距離と、波が届くまでの時間</p>
+          </div>
+        </div>
+        <div class="legend" aria-label="グラフの凡例">
+          <span><i class="key" aria-hidden="true"></i>P波（速い）</span>
+          <span><i class="key s" aria-hidden="true"></i>S波（遅い）</span>
+        </div>
+        <div class="chart-wrap">
+          <svg id="chart" viewBox="0 0 760 430" role="img" aria-labelledby="svg-title svg-desc">
+            <title id="svg-title">P波とS波の到着時刻グラフ</title>
+            <desc id="svg-desc">横軸は時間（秒）、縦軸は震源からの距離（km）。P波はS波より速く到着します。グラフをクリックして距離を選べます。</desc>
+          </svg>
+        </div>
+        <p class="chart-hint">グラフをクリックしても距離を選べます</p>
+      </section>
+
+      <aside class="side" aria-label="距離と到着時刻">
+        <section class="card control-card">
+          <p class="card-label">震源からの距離</p>
+          <div class="distance"><output id="distance-value" for="distance">100</output><span>km</span></div>
+          <label for="distance" class="card-label" style="display:block; margin-bottom:4px">距離を動かしてみよう</label>
+          <input id="distance" type="range" min="10" max="200" step="1" value="100" aria-label="震源からの距離（キロメートル）">
+          <div class="range-labels"><span>10 km</span><span>200 km</span></div>
+        </section>
+
+        <section class="card result-card" aria-live="polite">
+          <p class="card-label">波が届く時刻</p>
+          <div class="arrival"><span class="arrival-name">P波</span><strong id="p-time">16.7 秒</strong></div>
+          <div class="arrival s"><span class="arrival-name">S波</span><strong id="s-time">28.6 秒</strong></div>
+          <div class="gap-result">到着の差は <strong id="time-gap">11.9 秒</strong></div>
+        </section>
+
+        <section class="card learn-card">
+          <p class="card-label">ここに注目</p>
+          <p>P波は<strong>速く</strong>進むため先に到着。あとから来るS波との時間差を<strong>初期微動継続時間</strong>といい、震源までの距離が遠いほど長くなります。</p>
+          <span class="formula">時間 ＝ 距離 ÷ 速さ</span>
+        </section>
+      </aside>
+    </div>
+    <p class="footer-note">※学習用のモデルです。P波は約6 km/s、S波は約3.5 km/sとして計算しています。</p>
+  </main>
+
+  <script>
+    (() => {
+      const svg = document.querySelector("#chart");
+      const slider = document.querySelector("#distance");
+      const distanceOutput = document.querySelector("#distance-value");
+      const pTimeOutput = document.querySelector("#p-time");
+      const sTimeOutput = document.querySelector("#s-time");
+      const gapOutput = document.querySelector("#time-gap");
+      const ns = "http://www.w3.org/2000/svg";
+      const plot = { left: 66, top: 20, width: 660, height: 340 };
+      const maxTime = 60;
+      const maxDistance = 200;
+      const pSpeed = 6;
+      const sSpeed = 3.5;
+
+      const x = time => plot.left + (time / maxTime) * plot.width;
+      const y = distance => plot.top + plot.height - (distance / maxDistance) * plot.height;
+      const el = (name, attrs = {}, text = "") => {
+        const node = document.createElementNS(ns, name);
+        Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
+        if (text) node.textContent = text;
+        return node;
+      };
+
+      for (let distance = 0; distance <= maxDistance; distance += 50) {
+        const yy = y(distance);
+        svg.append(el("line", { x1: plot.left, y1: yy, x2: plot.left + plot.width, y2: yy, class: "grid" }));
+        svg.append(el("text", { x: plot.left - 12, y: yy + 4, "text-anchor": "end", class: "tick" }, String(distance)));
+      }
+      for (let time = 0; time <= maxTime; time += 10) {
+        const xx = x(time);
+        svg.append(el("line", { x1: xx, y1: plot.top, x2: xx, y2: plot.top + plot.height, class: "grid" }));
+        svg.append(el("text", { x: xx, y: plot.top + plot.height + 22, "text-anchor": "middle", class: "tick" }, String(time)));
+      }
+      svg.append(el("line", { x1: plot.left, y1: plot.top + plot.height, x2: plot.left + plot.width, y2: plot.top + plot.height, class: "axis" }));
+      svg.append(el("line", { x1: plot.left, y1: plot.top, x2: plot.left, y2: plot.top + plot.height, class: "axis" }));
+      svg.append(el("text", { x: plot.left + plot.width / 2, y: 414, "text-anchor": "middle", class: "axis-label" }, "時間（秒）"));
+      svg.append(el("text", { x: 17, y: plot.top + plot.height / 2, "text-anchor": "middle", class: "axis-label", transform: `rotate(-90 17 ${plot.top + plot.height / 2})` }, "震源からの距離（km）"));
+
+      const wavePath = speed => {
+        let path = "";
+        for (let distance = 0; distance <= maxDistance; distance += 2) {
+          path += `${distance === 0 ? "M" : "L"}${x(distance / speed).toFixed(1)},${y(distance).toFixed(1)} `;
+        }
+        return path;
+      };
+      svg.append(el("path", { d: wavePath(pSpeed), class: "wave p-wave" }));
+      svg.append(el("path", { d: wavePath(sSpeed), class: "wave s-wave" }));
+      const selection = el("g", { "aria-hidden": "true" });
+      svg.append(selection);
+
+      const update = distance => {
+        const d = Math.max(10, Math.min(maxDistance, Math.round(distance)));
+        slider.value = String(d);
+        distanceOutput.value = String(d);
+        distanceOutput.textContent = String(d);
+        const pTime = d / pSpeed;
+        const sTime = d / sSpeed;
+        pTimeOutput.textContent = `${pTime.toFixed(1)} 秒`;
+        sTimeOutput.textContent = `${sTime.toFixed(1)} 秒`;
+        gapOutput.textContent = `${(sTime - pTime).toFixed(1)} 秒`;
+        selection.replaceChildren(
+          el("line", { x1: plot.left, y1: y(d), x2: plot.left + plot.width, y2: y(d), class: "selection-line" }),
+          el("line", { x1: x(pTime), y1: y(d), x2: x(pTime), y2: plot.top + plot.height, class: "arrival-line p-arrival" }),
+          el("line", { x1: x(sTime), y1: y(d), x2: x(sTime), y2: plot.top + plot.height, class: "arrival-line s-arrival" }),
+          el("circle", { cx: x(pTime), cy: y(d), r: 7, fill: "#2878e5", class: "dot" }),
+          el("circle", { cx: x(sTime), cy: y(d), r: 7, fill: "#ed8a38", class: "dot" })
+        );
+      };
+
+      slider.addEventListener("input", () => update(Number(slider.value)));
+      svg.addEventListener("click", event => {
+        const bounds = svg.getBoundingClientRect();
+        const svgY = (event.clientY - bounds.top) * 430 / bounds.height;
+        if (svgY >= plot.top && svgY <= plot.top + plot.height) {
+          update(maxDistance * (plot.top + plot.height - svgY) / plot.height);
+        }
+      });
+      update(Number(slider.value));
+    })();
+  </script>
+</body>
+</html>

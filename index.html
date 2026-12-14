@@ -169,7 +169,7 @@
         </section>
       </aside>
     </div>
-    <p class="footer-note">※学習用のモデルです。P波は約6 km/s、S波は約3.5 km/sとして計算しています。波形の振幅は見やすく拡大した模式図です。</p>
+    <p class="footer-note">※学習用のモデルです。P波は約6 km/s、S波は約3.5 km/sとして計算しています。波形は距離が遠いほど小さくなる様子を見やすく強調した模式図です。</p>
   </main>
 
   <script>
@@ -239,29 +239,29 @@
       svg.append(selection);
 
       const waveformY = (time, pTime, sTime, distance) => {
-        const pAmplitude = 4;
-        const sAmplitude = 11;
+        const distanceScale = Math.max(0.7, Math.min(1.8, Math.sqrt(100 / distance)));
+        const pAmplitude = 4 * distanceScale;
+        const sAmplitude = 11 * distanceScale;
         const pSignal = time < pTime ? 0 : pAmplitude * Math.sin((time - pTime) * Math.PI * 2 * 1.2);
         const sSignal = time < sTime ? 0 : sAmplitude * Math.sin((time - sTime) * Math.PI * 2 * 0.65);
         return y(distance + pSignal + sSignal);
       };
 
       const makeWaveformPath = (start, end, pTime, sTime, distance) => {
-        let path = "";
+        if (end <= start) return "";
+        const point = time => `${x(time).toFixed(1)},${waveformY(time, pTime, sTime, distance).toFixed(1)}`;
+        let path = `M${point(start)} `;
         const step = 0.25;
-        for (let time = start, index = 0; time <= end + step / 2; time += step, index += 1) {
-          const currentTime = Math.min(time, end);
-          path += `${index === 0 ? "M" : "L"}${x(currentTime).toFixed(1)},${waveformY(currentTime, pTime, sTime, distance).toFixed(1)} `;
-        }
-        return path;
+        for (let time = start + step; time < end; time += step) path += `L${point(time)} `;
+        return `${path}L${point(end)}`;
       };
 
       const drawSelection = () => {
         const d = selectedDistance;
         const pTime = d / pSpeed;
         const sTime = d / sSpeed;
-        const pPath = makeWaveformPath(0, sTime, pTime, sTime, d);
-        const sPath = makeWaveformPath(sTime, maxTime, pTime, sTime, d);
+        const pPath = makeWaveformPath(0, Math.min(sTime, elapsed), pTime, sTime, d);
+        const sPath = makeWaveformPath(sTime, Math.min(maxTime, elapsed), pTime, sTime, d);
         const pFrontDistance = Math.min(maxDistance, elapsed * pSpeed);
         const sFrontDistance = Math.min(maxDistance, elapsed * sSpeed);
         const children = [

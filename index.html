@@ -256,6 +256,23 @@
         return `${path}L${point(end)}`;
       };
 
+      const makeRunner = (cx, cy, color) => {
+        const runner = el("g", { transform: `translate(${cx.toFixed(1)} ${cy.toFixed(1)})` });
+        runner.append(
+          el("circle", { r: 10, fill: "#fff", opacity: ".95" }),
+          el("circle", { cx: 1, cy: -6, r: 2.3, fill: color }),
+          el("path", {
+            d: "M0 -3 L-2 2 L2 4 M-1 -1 L-6 -3 M-1 -1 L4 -3 M2 4 L-2 8 M2 4 L7 6",
+            fill: "none",
+            stroke: color,
+            "stroke-width": 2.3,
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round"
+          })
+        );
+        return runner;
+      };
+
       const drawSelection = () => {
         const d = selectedDistance;
         const pTime = d / pSpeed;
@@ -274,8 +291,8 @@
           el("circle", { cx: x(pTime), cy: y(d), r: 7, fill: "#2878e5", class: "dot" }),
           el("circle", { cx: x(sTime), cy: y(d), r: 7, fill: "#ed8a38", class: "dot" }),
           el("circle", { cx: x(elapsed), cy: waveformY(elapsed, pTime, sTime, d), r: 6, fill: "#17243b", class: "dot" }),
-          el("circle", { cx: x(pFrontDistance / pSpeed), cy: y(pFrontDistance), r: 7, fill: "#2878e5", class: "wavefront" }),
-          el("circle", { cx: x(sFrontDistance / sSpeed), cy: y(sFrontDistance), r: 7, fill: "#ed8a38", class: "wavefront" })
+          makeRunner(x(pFrontDistance / pSpeed), y(pFrontDistance), "#2878e5"),
+          makeRunner(x(sFrontDistance / sSpeed), y(sFrontDistance), "#ed8a38")
         ];
         selection.replaceChildren(...children);
       };

@@ -58,6 +58,17 @@
     #chart .s-arrival { stroke: var(--orange); }
     #chart .dot { stroke: #fff; stroke-width: 3; }
     #chart .interactive-area { fill: transparent; cursor: crosshair; }
+    #chart .waveform { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    #chart .p-form { stroke: var(--blue); }
+    #chart .s-form { stroke: var(--orange); }
+    #chart .time-cursor { stroke: #33445d; stroke-width: 1.5; stroke-dasharray: 4 4; opacity: .6; }
+    #chart .wavefront { stroke: #fff; stroke-width: 2.5; }
+    .playback { display: flex; align-items: center; gap: 10px; margin: 8px 4px 6px; }
+    .playback button { flex: 0 0 auto; min-height: 38px; padding: 6px 12px; border: 1px solid #d6deea; border-radius: 10px; background: #fff; color: var(--ink); cursor: pointer; font-size: .82rem; font-weight: 700; }
+    .playback button:hover { border-color: #9eb4d2; background: #f7f9fc; }
+    .playback button:focus-visible { outline: 3px solid #a9c7f5; outline-offset: 2px; }
+    .playback input { min-width: 50px; flex: 1; }
+    .playback output { min-width: 66px; color: var(--muted); text-align: right; font-size: .8rem; font-variant-numeric: tabular-nums; }
     .chart-hint { margin: -1px 0 0; color: #78869a; text-align: center; font-size: .76rem; }
     .side { display: grid; gap: 15px; }
     .control-card, .result-card, .learn-card { padding: 19px; }
@@ -95,6 +106,10 @@
       .side { grid-template-columns: 1fr; }
       .control-card { grid-column: auto; }
       .chart-heading { display: block; }
+      .playback { flex-wrap: wrap; gap: 6px; }
+      .playback button { padding: 5px 8px; }
+      .playback input { order: 3; }
+      .playback output { order: 4; }
     }
   </style>
 </head>
@@ -119,10 +134,16 @@
         <div class="chart-wrap">
           <svg id="chart" viewBox="0 0 760 430" role="img" aria-labelledby="svg-title svg-desc">
             <title id="svg-title">P波とS波の到着時刻グラフ</title>
-            <desc id="svg-desc">横軸は時間（秒）、縦軸は震源からの距離（km）。P波はS波より速く到着します。グラフをクリックして距離を選べます。</desc>
+            <desc id="svg-desc">横軸は時間（秒）、縦軸は震源からの距離（km）。P波はS波より速く到着します。選択した距離に地震波形を表示し、再生すると波の進行点が移動します。</desc>
           </svg>
         </div>
-        <p class="chart-hint">グラフをクリックしても距離を選べます</p>
+        <div class="playback" aria-label="時間の再生コントロール">
+          <button id="play" type="button" aria-label="時間の進行を再生">▶ 再生</button>
+          <button id="restart" type="button" aria-label="時間を最初に戻す">↺ 最初</button>
+          <input id="elapsed" type="range" min="0" max="60" step="0.1" value="0" aria-label="経過時間（秒）">
+          <output id="elapsed-value" for="elapsed">0.0 秒</output>
+        </div>
+        <p class="chart-hint">グラフをクリックして距離を選択。再生するとP波・S波の進行と観測波形を確認できます。</p>
       </section>
 
       <aside class="side" aria-label="距離と到着時刻">
@@ -148,7 +169,7 @@
         </section>
       </aside>
     </div>
-    <p class="footer-note">※学習用のモデルです。P波は約6 km/s、S波は約3.5 km/sとして計算しています。</p>
+    <p class="footer-note">※学習用のモデルです。P波は約6 km/s、S波は約3.5 km/sとして計算しています。波形の振幅は見やすく拡大した模式図です。</p>
   </main>
 
   <script>
@@ -159,12 +180,21 @@
       const pTimeOutput = document.querySelector("#p-time");
       const sTimeOutput = document.querySelector("#s-time");
       const gapOutput = document.querySelector("#time-gap");
+      const elapsedSlider = document.querySelector("#elapsed");
+      const elapsedOutput = document.querySelector("#elapsed-value");
+      const playButton = document.querySelector("#play");
+      const restartButton = document.querySelector("#restart");
       const ns = "http://www.w3.org/2000/svg";
       const plot = { left: 66, top: 20, width: 660, height: 340 };
       const maxTime = 60;
       const maxDistance = 200;
       const pSpeed = 6;
       const sSpeed = 3.5;
+      let selectedDistance = Number(slider.value);
+      let elapsed = 0;
+      let playing = false;
+      let previousFrame = 0;
+      let animationFrame = 0;
 
       const x = time => plot.left + (time / maxTime) * plot.width;
       const y = distance => plot.top + plot.height - (distance / maxDistance) * plot.height;
@@ -189,6 +219,12 @@
       svg.append(el("line", { x1: plot.left, y1: plot.top, x2: plot.left, y2: plot.top + plot.height, class: "axis" }));
       svg.append(el("text", { x: plot.left + plot.width / 2, y: 414, "text-anchor": "middle", class: "axis-label" }, "時間（秒）"));
       svg.append(el("text", { x: 17, y: plot.top + plot.height / 2, "text-anchor": "middle", class: "axis-label", transform: `rotate(-90 17 ${plot.top + plot.height / 2})` }, "震源からの距離（km）"));
+      const clipId = "plot-clip";
+      const defs = el("defs");
+      const clip = el("clipPath", { id: clipId });
+      clip.append(el("rect", { x: plot.left, y: plot.top, width: plot.width, height: plot.height }));
+      defs.append(clip);
+      svg.append(defs);
 
       const wavePath = speed => {
         let path = "";
@@ -199,11 +235,62 @@
       };
       svg.append(el("path", { d: wavePath(pSpeed), class: "wave p-wave" }));
       svg.append(el("path", { d: wavePath(sSpeed), class: "wave s-wave" }));
-      const selection = el("g", { "aria-hidden": "true" });
+      const selection = el("g", { "aria-hidden": "true", "clip-path": `url(#${clipId})` });
       svg.append(selection);
+
+      const waveformY = (time, pTime, sTime, distance) => {
+        const pAmplitude = 4;
+        const sAmplitude = 11;
+        const pSignal = time < pTime ? 0 : pAmplitude * Math.sin((time - pTime) * Math.PI * 2 * 1.2);
+        const sSignal = time < sTime ? 0 : sAmplitude * Math.sin((time - sTime) * Math.PI * 2 * 0.65);
+        return y(distance + pSignal + sSignal);
+      };
+
+      const makeWaveformPath = (start, end, pTime, sTime, distance) => {
+        let path = "";
+        const step = 0.25;
+        for (let time = start, index = 0; time <= end + step / 2; time += step, index += 1) {
+          const currentTime = Math.min(time, end);
+          path += `${index === 0 ? "M" : "L"}${x(currentTime).toFixed(1)},${waveformY(currentTime, pTime, sTime, distance).toFixed(1)} `;
+        }
+        return path;
+      };
+
+      const drawSelection = () => {
+        const d = selectedDistance;
+        const pTime = d / pSpeed;
+        const sTime = d / sSpeed;
+        const pPath = makeWaveformPath(0, sTime, pTime, sTime, d);
+        const sPath = makeWaveformPath(sTime, maxTime, pTime, sTime, d);
+        const pFrontDistance = Math.min(maxDistance, elapsed * pSpeed);
+        const sFrontDistance = Math.min(maxDistance, elapsed * sSpeed);
+        const children = [
+          el("line", { x1: plot.left, y1: y(d), x2: plot.left + plot.width, y2: y(d), class: "selection-line" }),
+          el("path", { d: pPath, class: "waveform p-form" }),
+          el("path", { d: sPath, class: "waveform s-form" }),
+          el("line", { x1: x(elapsed), y1: plot.top, x2: x(elapsed), y2: plot.top + plot.height, class: "time-cursor" }),
+          el("line", { x1: x(pTime), y1: y(d), x2: x(pTime), y2: plot.top + plot.height, class: "arrival-line p-arrival" }),
+          el("line", { x1: x(sTime), y1: y(d), x2: x(sTime), y2: plot.top + plot.height, class: "arrival-line s-arrival" }),
+          el("circle", { cx: x(pTime), cy: y(d), r: 7, fill: "#2878e5", class: "dot" }),
+          el("circle", { cx: x(sTime), cy: y(d), r: 7, fill: "#ed8a38", class: "dot" }),
+          el("circle", { cx: x(elapsed), cy: waveformY(elapsed, pTime, sTime, d), r: 6, fill: "#17243b", class: "dot" }),
+          el("circle", { cx: x(pFrontDistance / pSpeed), cy: y(pFrontDistance), r: 7, fill: "#2878e5", class: "wavefront" }),
+          el("circle", { cx: x(sFrontDistance / sSpeed), cy: y(sFrontDistance), r: 7, fill: "#ed8a38", class: "wavefront" })
+        ];
+        selection.replaceChildren(...children);
+      };
+
+      const setElapsed = value => {
+        elapsed = Math.max(0, Math.min(maxTime, value));
+        elapsedSlider.value = elapsed.toFixed(1);
+        elapsedOutput.value = `${elapsed.toFixed(1)} 秒`;
+        elapsedOutput.textContent = `${elapsed.toFixed(1)} 秒`;
+        drawSelection();
+      };
 
       const update = distance => {
         const d = Math.max(10, Math.min(maxDistance, Math.round(distance)));
+        selectedDistance = d;
         slider.value = String(d);
         distanceOutput.value = String(d);
         distanceOutput.textContent = String(d);
@@ -212,15 +299,48 @@
         pTimeOutput.textContent = `${pTime.toFixed(1)} 秒`;
         sTimeOutput.textContent = `${sTime.toFixed(1)} 秒`;
         gapOutput.textContent = `${(sTime - pTime).toFixed(1)} 秒`;
-        selection.replaceChildren(
-          el("line", { x1: plot.left, y1: y(d), x2: plot.left + plot.width, y2: y(d), class: "selection-line" }),
-          el("line", { x1: x(pTime), y1: y(d), x2: x(pTime), y2: plot.top + plot.height, class: "arrival-line p-arrival" }),
-          el("line", { x1: x(sTime), y1: y(d), x2: x(sTime), y2: plot.top + plot.height, class: "arrival-line s-arrival" }),
-          el("circle", { cx: x(pTime), cy: y(d), r: 7, fill: "#2878e5", class: "dot" }),
-          el("circle", { cx: x(sTime), cy: y(d), r: 7, fill: "#ed8a38", class: "dot" })
-        );
+        drawSelection();
       };
 
+      const animate = timestamp => {
+        if (!playing) return;
+        if (previousFrame) setElapsed(elapsed + (timestamp - previousFrame) / 1000);
+        previousFrame = timestamp;
+        if (elapsed >= maxTime) {
+          playing = false;
+          playButton.textContent = "▶ 再生";
+          playButton.setAttribute("aria-label", "時間の進行を再生");
+          previousFrame = 0;
+          return;
+        }
+        animationFrame = requestAnimationFrame(animate);
+      };
+
+      playButton.addEventListener("click", () => {
+        if (playing) {
+          playing = false;
+          cancelAnimationFrame(animationFrame);
+          previousFrame = 0;
+          playButton.textContent = "▶ 再生";
+          playButton.setAttribute("aria-label", "時間の進行を再生");
+          return;
+        }
+        if (elapsed >= maxTime) setElapsed(0);
+        playing = true;
+        previousFrame = 0;
+        playButton.textContent = "❚❚ 一時停止";
+        playButton.setAttribute("aria-label", "時間の進行を一時停止");
+        animationFrame = requestAnimationFrame(animate);
+      });
+      restartButton.addEventListener("click", () => {
+        playing = false;
+        cancelAnimationFrame(animationFrame);
+        previousFrame = 0;
+        playButton.textContent = "▶ 再生";
+        playButton.setAttribute("aria-label", "時間の進行を再生");
+        setElapsed(0);
+      });
+      elapsedSlider.addEventListener("input", () => setElapsed(Number(elapsedSlider.value)));
       slider.addEventListener("input", () => update(Number(slider.value)));
       svg.addEventListener("click", event => {
         const bounds = svg.getBoundingClientRect();

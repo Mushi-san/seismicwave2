@@ -290,10 +290,14 @@
           el("line", { x1: x(sTime), y1: y(d), x2: x(sTime), y2: plot.top + plot.height, class: "arrival-line s-arrival" }),
           el("circle", { cx: x(pTime), cy: y(d), r: 7, fill: "#2878e5", class: "dot" }),
           el("circle", { cx: x(sTime), cy: y(d), r: 7, fill: "#ed8a38", class: "dot" }),
-          el("circle", { cx: x(elapsed), cy: waveformY(elapsed, pTime, sTime, d), r: 6, fill: "#17243b", class: "dot" }),
-          makeRunner(x(pFrontDistance / pSpeed), y(pFrontDistance), "#2878e5"),
-          makeRunner(x(sFrontDistance / sSpeed), y(sFrontDistance), "#ed8a38")
+          el("circle", { cx: x(elapsed), cy: waveformY(elapsed, pTime, sTime, d), r: 6, fill: "#17243b", class: "dot" })
         ];
+        if (pFrontDistance < maxDistance) {
+          children.push(makeRunner(x(pFrontDistance / pSpeed), y(pFrontDistance), "#2878e5"));
+        }
+        if (sFrontDistance < maxDistance) {
+          children.push(makeRunner(x(sFrontDistance / sSpeed), y(sFrontDistance), "#ed8a38"));
+        }
         selection.replaceChildren(...children);
       };
 
